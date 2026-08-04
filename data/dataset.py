@@ -21,7 +21,8 @@ class DataSet:
         print(num_bs*batch_size*seq_len)
         data = jnp.reshape(data,(num_bs,batch_size,seq_len))
         return data
-    
+    def one_hot(self):
+        
     def batch_and_shift(self,batch_size,seq_len,data):
         xs = None
         ys = None

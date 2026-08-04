@@ -1,9 +1,8 @@
 import jax
 import jax.numpy as jnp
 from ..activations.silu import silu
-from .mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
-
-
+from ..mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
+from ..utils.utils import dropout
 
 class Embedding:
     def __init__(self, in_dim : int, out_dim : int) -> None:
@@ -11,50 +10,54 @@ class Embedding:
         self.out_dim = out_dim
         
     def init(self, key : PRNGKey) -> Params:
-        scale = 1/self.in_dim
-        return {'w_embed': jax.random.normal(key,(self.in_dim,self.out_dim))}
+        scale = 1/jnp.sqrt(self.in_dim)
+        return {'w_embed': jax.random.normal(key,(self.in_dim,self.out_dim))*scale}
     
-    def __call__(self,params : Params,x : Tensor) -> Tensor:
+    def __call__(
+            self, 
+            params   : Params, 
+            x        : Tensor, 
+            key      : PRNGKey = None, 
+            training : bool    = None,
+    ) -> Tensor:
         return jnp.einsum('btc,cj->btj', x, params['w_embed'])
-    
-
-    
+     
 class FFN:
-    def __init__(self,in_dim : int, ff_dim : int ,out_dim : int) -> None:
+    def __init__(
+            self,
+            in_dim  : int, 
+            ff_dim  : int,
+            out_dim : int, 
+            dropout : float
+    ) -> None:
+        
         self.in_dim = in_dim
         self.ff_dim = ff_dim
         self.out_dim = out_dim
+        self.dropout = dropout
     
     def init(self, key : PRNGKey) -> Params:
         k1, k2 = jax.random.split(key, 2)
-        scale  = 1 / jnp.sqrt(self.ff_dim)
-        
-        ffn_w1 = jax.random.normal(k1, (self.in_dim, self.ff_dim))  * scale 
-        ffn_w2 = jax.random.normal(k2, (self.ff_dim, self.out_dim)) * scale
+
+        # scale each matrix by its fan-in
+        ffn_w1 = jax.random.normal(k1, (self.in_dim, self.ff_dim))  * (1 / jnp.sqrt(self.in_dim))
+        ffn_w2 = jax.random.normal(k2, (self.ff_dim, self.out_dim)) * (1 / jnp.sqrt(self.ff_dim))
         return {'ffn_w1': ffn_w1, 'ffn_w2': ffn_w2}
-        
-    def __call__(self, params : Params, x : Tensor):
+
+    def __call__(
+            self,
+            params : Params,
+            x : Tensor,
+            key : PRNGKey,
+            training : bool
+    )-> Tensor:
+
+        key1,key2 = jax.random.split(key)
         y = jnp.einsum('btc,cj->btj', x, params['ffn_w1'])
         y = silu(y)
+        y = dropout(y, self.dropout,key1,training)
         y = jnp.einsum('btc,cj->btj', y, params['ffn_w2'])
-        return silu(y)+x
-
-
-class LatentCompression:
-    def __init__(self,d_model,ratio):
-        self.d_model=d_model
-        self.d_latent=d_model//ratio
-
-    def init(self,key):
-        keys  = jax.random.split(key, 2)
-        scale = jnp.sqrt(1/self.d_model)
-        down = jax.random.normal(keys[0],(self.d_model,self.d_latent)) * scale
-        up = jax.random.normal(keys[1],(self.d_model,self.d_latent)) * scale
-        return {'up': up, 'down': down}
-    
-    def __call__(self,params,x):
-        latent = jnp.einsum('bts,sj->btj',x,params['down'])
-        latent = silu(latent)
-        return silu(jnp.einsum('btj,js->bts',x,params['up']))
+        y = dropout(y, self.dropout,key2,training)
+        return y
 
     

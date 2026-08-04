@@ -1,6 +1,6 @@
 import jax
 import jax.numpy as jnp
-from .mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey, ArrayLike
+from ..mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey, ArrayLike
 
 class ByteTokenizer:
     def __init__(self, data : ArrayLike) -> None:

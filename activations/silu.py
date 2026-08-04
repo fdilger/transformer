@@ -1,6 +1,6 @@
 from ..utils.utils import sigmoid
-from .mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
-
+from ..mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
+import jax
 
 
 def silu(x : Tensor) -> Tensor:

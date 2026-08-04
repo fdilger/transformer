@@ -1,5 +1,5 @@
 import jax
-import jax.numpy as np
+import jax.numpy as jnp
 import numpy as np
 
 
@@ -8,7 +8,7 @@ import numpy as np
 def to_numpy(tree):
     if isinstance(tree, dict):
         return {k: to_numpy(v) for k, v in tree.items()}
-    elif hasattr(tree, 'device_buffer'):  
+    elif isinstance(tree, jax.Array):
         return np.array(tree)
     else:
         return tree

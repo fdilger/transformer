@@ -1,12 +1,12 @@
 import jax
 import jax.numpy as jnp
-from .mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
+from ..mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
 
 
 class LayerNorm:
-    def __init__(self, embed_dim : int, eps=1e-05 : float) -> None:
+    def __init__(self, embed_dim : int, eps : float = 1e-9, **kwargs) -> None:
         self.eps = eps
-        self.embed_dim
+        self.embed_dim = embed_dim
 
         
     def init(self, key : PRNGKey) -> Params:
@@ -14,7 +14,7 @@ class LayerNorm:
         beta  = jnp.zeros((self.embed_dim,))
         return {'beta': beta, 'gamma': gamma}
     
-    def __call__(self, params : Params, x : Tensor) -> Tensor:
+    def __call__(self, params : Params, x : Tensor, key : PRNGKey, training : bool = True) -> Tensor:
         mean       = x.mean(axis=-1,keepdims=True)
         centered   = x - mean
         variance   = jnp.square(centered).mean(axis=-1,keepdims=True)

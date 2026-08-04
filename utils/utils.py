@@ -1,7 +1,7 @@
 import jax
 import jax.numpy as jnp
 from math import prod
-from .mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
+from ..mtypes import Tensor, Shape, Any, Callable, Params, PRNGKey
 
 
 
@@ -15,8 +15,8 @@ def softmax(x):
     return exps / exps.sum(axis=-1,keepdims=True)
 
 def log_softmax(x):
-    exps = jnp.exp(x)
-    return jnp.log(exps / exps.sum(axis=-1,keepdims=True))
+    logits = x - jnp.max(x, axis=-1, keepdims=True)
+    return logits - jnp.log(jnp.exp(logits).sum(axis=-1, keepdims=True))
 
 def crossentropy(targets,logits,eps=1e-10):
     probs = softmax(logits)
@@ -32,5 +32,13 @@ def count_params(params : Params) -> int:
         return sum(count_params(item) for item in params.values())
     return 1
         
-
-
+def dropout(x, rate, key, training=True):
+    """Dropout using jnp.where for explicit masking."""
+    if not training or rate == 0:
+        return x
+    
+    keep_prob = 1 - rate
+    mask = jax.random.bernoulli(key, keep_prob, shape=x.shape)
+    
+    # Use where to conditionally apply scaling
+    return jnp.where(mask, x / keep_prob, 0.0)
